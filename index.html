@@ -57,6 +57,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 const $=id=>document.getElementById(id);
 let ROWS=[],SEL=[];
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:NaN};
+function median(values){const a=[...values].sort((x,y)=>x-y);if(!a.length)return NaN;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
 const key=k=>k.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 function norm(r){const o={};for(const k in r)o[key(k)]=r[k];
  return{id:o.facility_id||o.provider_id||o.cms_certification_number_ccn,name:o.facility_name||o.hospital_name,
@@ -88,11 +89,11 @@ $('bDemo').onclick=()=>{let s=7;const rnd=()=>(s=(s*16807)%2147483647)/214748364
   'Measure Name':'READM-30-'+m+'-HRRP','Number of Discharges':Math.round(20+rnd()*400),'Excess Readmission Ratio':(base+(rnd()-.5)*.2).toFixed(4)})}
  setData(raw,'SYNTHETIC demo data (not real hospitals)')};
 const f=()=>{const m=$('fM').value,s=$('fS').value,d=+$('fD').value||0;
- return ROWS.filter(r=>r.measure==m&&(!s||r.state==s)&&(isNaN(r.disch)||r.disch>=d))};
+ return ROWS.filter(r=>r.measure==m&&(!s||r.state==s)&&Number.isFinite(r.disch)&&r.disch>=d)};
 const row=r=>`<tr class="pick" data-id="${r.id}"><td>${r.name}</td><td>${r.state}</td><td>${isNaN(r.disch)?'–':r.disch}</td><td><b>${r.err.toFixed(3)}</b></td></tr>`;
 const tbl=a=>`<table><tr><th>Hospital</th><th>St</th><th>Disch.</th><th>ERR</th></tr>${a.map(row).join('')}</table>`;
 function render(){const a=f().sort((x,y)=>x.err-y.err),n=a.length;
- const med=n?a[Math.floor(n/2)].err:NaN,worse=a.filter(r=>r.err>1).length;
+ const med=median(a.map(r=>r.err)),worse=a.filter(r=>r.err>1).length;
  $('kpis').innerHTML=[[n.toLocaleString(),'hospitals in view'],[isNaN(med)?'–':med.toFixed(3),'median ERR'],
   [n?Math.round(100*worse/n)+'%':'–','with ERR above 1.0 (excess)']].map(k=>`<div class="card kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
  // histogram
@@ -114,8 +115,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('tr.pick');if(t)a
  const c=e.target.closest('[data-rm]');if(c){SEL=SEL.filter(x=>x!=c.dataset.rm);cmp()}
  const h=e.target.closest('[data-add]');if(h)add(h.dataset.add)});
 function stChart(){const m=$('fM').value,d=+$('fD').value||0,g={};
- ROWS.forEach(r=>{if(r.measure==m&&(isNaN(r.disch)||r.disch>=d))(g[r.state]=g[r.state]||[]).push(r.err)});
- const a=Object.entries(g).filter(([s,v])=>v.length>=5).map(([s,v])=>{v.sort((x,y)=>x-y);return[s,v[Math.floor(v.length/2)],v.length]}).sort((x,y)=>y[1]-x[1]).slice(0,15);
+ ROWS.forEach(r=>{if(r.measure==m&&Number.isFinite(r.disch)&&r.disch>=d)(g[r.state]=g[r.state]||[]).push(r.err)});
+ const a=Object.entries(g).filter(([s,v])=>v.length>=5).map(([s,v])=>[s,median(v),v.length]).sort((x,y)=>y[1]-x[1]).slice(0,15);
  $('st').innerHTML=a.map(([s,v,n])=>`<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0"><span style="width:28px">${s}</span><div style="height:14px;border-radius:3px;width:${Math.max(4,Math.min(100,(v-.8)/.4*100))}%;max-width:60%;background:var(--${v>1?'bad':'good'})"></div><b>${v.toFixed(3)}</b><span class="note">n=${n}</span></div>`).join('')||'<span class="note">Not enough data.</span>'}
 $('bExp').onclick=()=>{const a=f(),csv=['hospital,state,measure,discharges,err'].concat(a.map(r=>[`"${r.name}"`,r.state,r.measure,r.disch,r.err].join(','))).join('\n');
  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));l.download='readmissions_view.csv';l.click()};

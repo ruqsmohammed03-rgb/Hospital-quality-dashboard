@@ -34,7 +34,9 @@ ERR = predicted readmission rate ÷ expected rate for similar hospitals. Above 1
 - Source columns: facility name and ID, state, measure, discharges, ERR.
 - Column names are matched flexibly because CMS has renamed headers between releases.
 - Rows marked "Not Available" or "Too Few to Report" are excluded.
-- State medians require at least 5 hospitals.
+- The minimum-discharge filter excludes rows without a numeric discharge count.
+- Medians use the midpoint of the two center values when a group has an even number of hospitals.
+- State medians require at least 5 hospitals after filtering.
 
 ## Limitations
 - ERR is risk-adjusted but is only one measure of quality.
